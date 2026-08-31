@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zigaretten Bewertung App</title>
+<!-- Einbindung der Barcode-Scanner-Bibliothek -->
+<script src="https://unpkg.com"></script>
+<style>
+body {
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+background-color: #f5f5f7;
+color: #333;
+margin: 0;
+padding: 15px;
+}
+.container {
+max-width: 500px;
+margin: 0 auto;
+background: white;
+padding: 20px;
+border-radius: 12px;
+box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+}
+h1, h2 {
+text-align: center;
+color: #111;
+}
+.form-group {
+margin-bottom: 15px;
+}
+label {
+display: block;
+font-weight: bold;
+margin-bottom: 5px;
+}
+input[type="text"], input[type="number"], select {
+width: 100%;
+padding: 10px;
+border: 1px solid #ccc;
+border-radius: 6px;
+box-sizing: border-box;
+font-size: 16px;
+}
+.row {
+display: flex;
+gap: 10px;
+}
+.row .form-group {
+flex: 1;
+}
+button {
+width: 100%;
+background-color: #007aff;
+color: white;
+border: none;
+padding: 12px;
+font-size: 16px;
+font-weight: bold;
+border-radius: 6px;
+cursor: pointer;
+margin-top: 10px;
+}
+button:hover {
+background-color: #0056b3;
+}
+.btn-scan {
+background-color: #34c759;
+margin-bottom: 10px;
+}
+#reader {
+width: 100%;
+margin-bottom: 15px;
+border-radius: 8px;
+overflow: hidden;
+}
+.collection-list {
+margin-top: 25px;
+}
+.card {
+background: #f9f9f9;
+border: 1px solid #eee;
+padding: 15px;
+border-radius: 8px;
+margin-bottom: 10px;
+position: relative;
+}
+.card h3 {
+margin: 0 0 10px 0;
+color: #007aff;
+}
+.card p {
+margin: 4px 0;
+font-size: 14px;
+}
+.rating-badge {
+position: absolute;
+top: 15px;
+right: 15px;
+background: #ffcc00;
+color: #000;
+padding: 4px 8px;
+border-radius: 4px;
+font-weight: bold;
+}
+.delete-btn {
+background-color: #ff3b30;
+padding: 5px 10px;
+font-size: 12px;
+width: auto;
+margin-top: 10px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>🚬 Rauch-Bewertung</h1>
+
+<!-- Barcode Scanner Bereich -->
+<button class="btn-scan" onclick="startScanner()">📷 Barcode scannen</button>
+<div id="reader" style="display:none;"></div>
+
+<form id="bewertungsForm" onsubmit="speichern(event)">
+<div class="form-group">
+<label for="barcode">Barcode (EAN)</label>
+<input type="text" id="barcode" placeholder="Code einscannen oder eintippen">
+</div>
+
+<div class="form-group">
+<label for="marke">Marke / Name</label>
+<input type="text" id="marke" required placeholder="z.B. Marlboro Gold">
+</div>
+
+<div class="form-group">
+<label for="geschmack">Geschmack (1-5 Sterne)</label>
+<select id="geschmack" required>
+<option value="1">1 - Sehr schlecht</option>
+<option value="2">2 - Eher schlecht</option>
+<option value="3">3 - Befriedigend</option>
+<option value="4">4 - Gut</option>
+<option value="5">5 - Ausgezeichnet</option>
+</select>
+</div>
+
+<div class="form-group">
+<label for="aussehen">Aussehen der Verpackung (1-5 Sterne)</label>
+<select id="aussehen" required>
+<option value="1">1 - Hässlich</option>
+<option value="2">2 - Unattraktiv</option>
+<option value="3">3 - Okay</option>
+<option value="4">4 - Schön</option>
+<option value="5">5 - Einzigartig</option>
+</select>
+</div>
+
+<div class="form-group">
+<label for="zuege">Anzahl der Züge</label>
+<input type="number" id="zuege" min="1" required placeholder="z.B. 12">
+</div>
+
+<div class="row">
+<div class="form-group">
+<label for="minuten">Dauer (Min.)</label>
+<input type="number" id="minuten" min="0" value="5" required>
+</div>
+<div class="form-group">
+<label for="sekunden">Dauer (Sek.)</label>
+<input type="number" id="sekunden" min="0" max="59" value="0" required>
+</div>
+</div>
+
+<button type="submit">Eintrag Speichern</button>
+</form>
+
+<!-- Meine Collection -->
+<div class="collection-list">
+<h2>📦 Meine Sammlung</h2>
+<div id="sammlungKarten"></div>
+</div>
+</div>
+
+<script>
+let html5QrcodeScanner;
+
+// Funktion zum Starten der Handy-Kamera für den Barcode
+function startScanner() {
+document.getElementById('reader').style.display = 'block';
+html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+html5QrcodeScanner.render(onScanSuccess);
+}
+
+function onScanSuccess(decodedText, decodedResult) {
+document.getElementById('barcode').value = decodedText;
+html5QrcodeScanner.clear();
+document.getElementById('reader').style.display = 'none';
+alert("Barcode erfolgreich gescannt: " + decodedText);
+}
+
+// Berechnung und Speichern
+function speichern(event) {
+event.preventDefault();
+
+const barcode = document.getElementById('barcode').value || "Kein Code";
+const marke = document.getElementById('marke').value;
+const geschmack = parseInt(document.getElementById('geschmack').value);
+const aussehen = parseInt(document.getElementById('aussehen').value);
+const zuege = parseInt(document.getElementById('zuege').value);
+const minuten = parseInt(document.getElementById('minuten').value);
+const sekunden = parseInt(document.getElementById('sekunden').value);
+
+// 1. Gesamtzeit in Sekunden berechnen
+const gesamtSekunden = (minuten * 60) + sekunden;
+
+// 2. Durchschnitt: Sekunden pro Zug
+const sekundenProZug = (gesamtSekunden / zuege).toFixed(1);
+
+// Hilfs-Skalierung für Zeitwerte (um sie in die 1-5 Sterne Logik zu bringen)
+// Hier wird angenommen: 30 Sek/Zug ist Durchschnitt (3 Sterne), viel länger = 5 Sterne, sehr kurz = 1 Stern
+let zeitPunkte = Math.min(5, Math.max(1, Math.round(sekundenProZug / 10)));
+let brenndauerPunkte = Math.min(5, Math.max(1, Math.round(gesamtSekunden / 120)));
+
+// 3. Gesamtnote aus allen 4 Kategorien berechnen
+const gesamtNote = ((geschmack + aussehen + brenndauerPunkte + zeitPunkte) / 4).toFixed(1);
+
+const eintrag = {
+id: Date.now(),
+barcode, marke, geschmack, aussehen, zuege,
+brenndauer: ${minuten}m ${sekunden}s,
+sekundenProZug, gesamtNote
+};
+
+// Aus dem Speicher laden, neuen Eintrag hinzufügen, wieder speichern
+let sammlung = JSON.parse(localStorage.getItem('zigarettenSammlung')) || [];
+sammlung.push(eintrag);
+localStorage.setItem('zigarettenSammlung', JSON.stringify(sammlung));
+
+document.getElementById('bewertungsForm').reset();
+anzeigen();
+}
+
+// Liste anzeigen
+function anzeigen() {
+const sammlungKarten = document.getElementById('sammlungKarten');
+sammlungKarten.innerHTML = '';
+let sammlung = JSON.parse(localStorage.getItem('zigarettenSammlung')) || [];
+
+sammlung.forEach(item => {
+const card = document.createElement('div');
+card.className = 'card';
+card.innerHTML = &lt;div class="rating-badge"&gt;⭐ ${item.gesamtNote}</div>
+<h3>${item.marke}&lt;/h3&gt; &lt;p&gt;&lt;strong&gt;Code:&lt;/strong&gt; ${item.barcode}</p>
+<p><strong>Geschmack:</strong> ${item.geschmack}/5 | &lt;strong&gt;Aussehen:&lt;/strong&gt; ${item.aussehen}/5</p>
+<p><strong>Züge:</strong> ${item.zuege} | &lt;strong&gt;Dauer:&lt;/strong&gt; ${item.brenndauer}</p>
+<p><strong>Schnitt:</strong> ${item.sekundenProZug} Sek. pro Zug&lt;/p&gt; &lt;button class="delete-btn" onclick="loeschen(${item.id})"&gt;Löschen&lt;/button&gt;;
+sammlungKarten.appendChild(card);
+});
+}
+
+function loeschen(id) {
+let sammlung = JSON.parse(localStorage.getItem('zigarettenSammlung')) || [];
+sammlung = sammlung.filter(item => item.id !== id);
+localStorage.setItem('zigarettenSammlung', JSON.stringify(sammlung));
+anzeigen();
+}
+
+// Beim Laden der Seite alte Daten anzeigen
+window.onload = anzeigen;
+</script>
+
+</body>
+</html>
